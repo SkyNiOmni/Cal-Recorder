@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/Cal-Cencus.iml" filepath="$PROJECT_DIR$/.idea/Cal-Cencus.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/Cal-Recorder.iml" filepath="$PROJECT_DIR$/.idea/Cal-Recorder.iml" />
     </modules>
   </component>
 </project>

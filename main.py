@@ -5,12 +5,26 @@ import json
 from PyQt5.QtGui import QIcon, QDoubleValidator, QIntValidator
 from PyQt5.QtCore import Qt, QUrl, QTimer
 from PyQt5.QtWidgets import QApplication, QMainWindow, QLabel, \
-    QPushButton, QLineEdit, QComboBox, QRadioButton, QButtonGroup
+    QPushButton, QLineEdit, QComboBox, QRadioButton, QButtonGroup, \
+    QListWidget, QMessageBox, QInputDialog
 from PyQt5.QtMultimedia import QSoundEffect
 from pathlib import Path
 
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday",
+        "Friday", "Saturday", "Sunday"]
 
-DATA_FILE = Path.home() / ".cal_census" / "data.json"
+BTN_STYLE = """
+    QPushButton {
+        background-color: white; border-radius: 20px; font-size: 50px;
+        font-weight: bold; font-family: Comic Sans MS;
+        border-style: solid; border-width: 7px; border-color: black;
+    }
+    QPushButton:hover { background-color: lightgray; border-radius: 50px; 
+                        font-size: 65px;}
+"""
+
+DATA_FILE = Path.home() / ".cal_recorder" / "data.json"
+
 
 # BUTTON CONFIGURATION
 
@@ -35,24 +49,31 @@ class HoverButton(QPushButton):
             self.normal_rect = None
         super().leaveEvent(event)
 
+    def hideEvent(self, event):
+        if self.normal_rect is not None:
+            self.setGeometry(self.normal_rect)
+            self.normal_rect = None
+        super().hideEvent(event)
+
 # MAIN WINDOW
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Cal-Census")
+        self.setWindowTitle("Cal-Recorder")
         self.setGeometry(300, 250, 2000, 1250)
         self.setStyleSheet("background-color: lightgray;")
         self.setFixedSize(self.size())
-        validator = QIntValidator(self)
+        validator = QIntValidator(0, 99999, self)
 
+        self.screen = "start"
         self.current_day = None
         self.load_data()
 
     # LABELS
 
         # TITLE WIDGET
-        self.title = QLabel("Cal-Census", self)
+        self.title = QLabel("Cal-Recorder", self)
 
         # OPTIONS WIDGET
         self.option = QLabel("What would you like to do?", self)
@@ -74,16 +95,16 @@ class MainWindow(QMainWindow):
         self.enter_cal.setPlaceholderText("Enter number of calories")
         self.enter_cal.setValidator(validator)
 
-        # EDIT LINE EDIT
-
-        self.edit_cal = QLineEdit(self)
-        self.edit_cal.setPlaceholderText("Edit number of calories")
-        self.edit_cal.setValidator(validator)
-
     # BUTTONS
 
         # MENU BUTTONS
         self.start = HoverButton("Start", self)
+
+        # BACK BUTTON
+        self.back = HoverButton("Go Back", self)
+
+        # MAIN MENU BUTTON
+        self.menu = HoverButton("Main Menu", self)
 
         # DAY BUTTONS
         self.day1 = HoverButton("Monday", self)
@@ -94,23 +115,58 @@ class MainWindow(QMainWindow):
         self.day6 = HoverButton("Saturday", self)
         self.day7 = HoverButton("Sunday", self)
 
+        # WEEK BUTTONS
+
+        self.weeks_btn = HoverButton("Saved Weeks", self)
+        self.save_week_btn = HoverButton("Save This Week", self)
+        self.confirm_week = HoverButton("Save Week", self)
+        self.view_week = HoverButton("View", self)
+        self.delete_week = HoverButton("Delete", self)
+        self.week_name = QLineEdit(self)
+        self.week_list = QListWidget(self)
+        self.week_view = QLabel(self)
+
+        # SETTINGS
+
+        self.settings_btn = HoverButton("Settings", self)
+        self.change_goal_btn = HoverButton("Change Goal", self)
+        self.wipe_btn = HoverButton("Wipe This Week", self)
+        self.goal_edit = QLineEdit(self)
+        self.goal_edit.setPlaceholderText("New daily calorie goal")
+        self.goal_edit.setValidator(validator)
+        self.save_goal = HoverButton("Save Goal", self)
+        self.save_goal_wipe = HoverButton("Save + Wipe Week", self)
+        self.rename_week = HoverButton("Rename", self)
+
         # AFTER OPTION BUTTONS
 
         self.enter = HoverButton("Enter", self)
         self.edit = HoverButton("Edit", self)
         self.view = HoverButton("View", self)
         self.save = HoverButton("Save", self)
-        self.calories = {}
 
 
         # CONTINUE BUTTON
         self.continue_from_daily = HoverButton("Continue", self)
 
-        # BACK BUTTONS
-
-
-
         self.initUI()
+        self.menu_Clicked()
+
+        # HIDE ALL FUNCTION
+
+    def hide_all(self):
+        for w in (self.start, self.daily, self.continue_from_daily,
+                  self.day1, self.day2, self.day3, self.day4,
+                  self.day5, self.day6, self.day7,
+                  self.option, self.enter, self.edit, self.view,
+                  self.enter_cal, self.view_cal, self.save,
+                  self.back, self.menu, self.weeks_btn,
+                  self.save_week_btn, self.confirm_week,
+                  self.view_week, self.delete_week, self.week_name,
+                  self.week_list, self.week_view, self.settings_btn,
+                  self.change_goal_btn, self.wipe_btn, self.goal_edit,
+                  self.save_goal, self.save_goal_wipe, self.rename_week):
+            w.hide()
 
     def initUI(self):
 
@@ -120,7 +176,7 @@ class MainWindow(QMainWindow):
         self.title.setGeometry(275, 10, 1500, 250)
         self.title.setStyleSheet("background-color: white;"
                                  "border-radius: 40px;"
-                                 "font-size: 200px;"
+                                 "font-size: 175px;"
                                  "font-weight: bold;"
                                  "font-family: Comic Sans MS;"
                                  "border-style: solid;"
@@ -139,7 +195,6 @@ class MainWindow(QMainWindow):
                                  "border-width: 7px;"
                                  "border-color: black;")
         self.option.setAlignment(Qt.AlignCenter)
-        self.option.hide()
 
         # VIEW LABEL CONFIGURATION
 
@@ -153,10 +208,6 @@ class MainWindow(QMainWindow):
                                    "border-width: 7px;"
                                    "border-color: black;")
         self.view_cal.setAlignment(Qt.AlignCenter)
-        self.view_cal.hide()
-
-
-
 
     # LINE EDIT CONFIGURATIONS
 
@@ -176,7 +227,6 @@ class MainWindow(QMainWindow):
                    }
                    """)
         self.daily.setAlignment(Qt.AlignCenter)
-        self.daily.hide()
 
         # ENTER LINE EDIT CONFIGURATION
 
@@ -194,25 +244,6 @@ class MainWindow(QMainWindow):
                                }
                                """)
         self.enter_cal.setAlignment(Qt.AlignCenter)
-        self.enter_cal.hide()
-
-        # EDIT LINE EDIT CONFIGURATION
-
-        self.edit_cal.setGeometry(345, 400, 1350, 200)
-        self.edit_cal.setStyleSheet("""
-                                       QLineEdit {
-                                           background-color: white;
-                                           border-radius: 20px;
-                                           font-size: 50px;
-                                           font-weight: bold;
-                                           font-family: Comic Sans MS;
-                                           border-style: solid;
-                                           border-width: 7px;
-                                           border-color: black;
-                                       }
-                                       """)
-        self.edit_cal.setAlignment(Qt.AlignCenter)
-        self.edit_cal.hide()
 
 
     # BUTTON CONFIGURATIONS
@@ -238,6 +269,50 @@ class MainWindow(QMainWindow):
             """)
         self.start.clicked.connect(self.startClicked)
 
+        # BACK BUTTON CONFIGURATION
+
+        self.back.setGeometry(600, 800, 800, 120)
+        self.back.setStyleSheet("""
+                    QPushButton {
+                        background-color: white;
+                        border-radius: 20px;
+                        font-size: 90px;
+                        font-weight: bold;
+                        font-family: Comic Sans MS;
+                        border-style: solid;
+                        border-width: 7px;
+                        border-color: black;
+                    }
+                    QPushButton:hover {
+                        background-color: lightgray;
+                        border-radius: 50px;
+                        font-size: 100px;
+                    }
+                    """)
+        self.back.clicked.connect(self.back_Clicked)
+
+        # MAIN MENU BUTTON CONFIGURATION
+
+        self.menu.setGeometry(600, 1000, 800, 120)
+        self.menu.setStyleSheet("""
+                            QPushButton {
+                                background-color: white;
+                                border-radius: 20px;
+                                font-size: 90px;
+                                font-weight: bold;
+                                font-family: Comic Sans MS;
+                                border-style: solid;
+                                border-width: 7px;
+                                border-color: black;
+                            }
+                            QPushButton:hover {
+                                background-color: lightgray;
+                                border-radius: 50px;
+                                font-size: 100px;
+                            }
+                            """)
+        self.menu.clicked.connect(self.menu_Clicked)
+
         # CONTINUE_FROM_DAILY BUTTON CONFIGURATION
         self.continue_from_daily.setGeometry(600, 550, 800, 120)
         self.continue_from_daily.setStyleSheet("""
@@ -258,7 +333,6 @@ class MainWindow(QMainWindow):
                     }
                     """)
         self.continue_from_daily.clicked.connect(self.continue_from_daily_Clicked)
-        self.continue_from_daily.hide()
 
     # AFTER OPTION BUTTONS CONFIGURATION
 
@@ -282,7 +356,6 @@ class MainWindow(QMainWindow):
                             }
                             """)
         self.enter.clicked.connect(self.enter_Clicked)
-        self.enter.hide()
 
         # EDIT BUTTON CONFIGURATION
         self.edit.setGeometry(700, 500, 600, 120)
@@ -304,7 +377,6 @@ class MainWindow(QMainWindow):
                                     }
                                     """)
         self.edit.clicked.connect(self.edit_Clicked)
-        self.edit.hide()
 
         # VIEW BUTTON CONFIGURATION
         self.view.setGeometry(1350, 500, 600, 120)
@@ -326,7 +398,6 @@ class MainWindow(QMainWindow):
                                     }
                                     """)
         self.view.clicked.connect(self.view_Clicked)
-        self.view.hide()
 
         # SAVE BUTTON CONFIGURATION
         self.save.setGeometry(500, 650, 1000, 100)
@@ -348,7 +419,6 @@ class MainWindow(QMainWindow):
                                     }
                                    """)
         self.save.clicked.connect(self.save_Clicked)
-        self.save.hide()
 
 
     # DAY BUTTONS CONFIGURATION
@@ -373,7 +443,6 @@ class MainWindow(QMainWindow):
                             }
                             """)
         self.day1.clicked.connect(lambda: self.day_Clicked("Monday"))
-        self.day1.hide()
 
 
         # DAY 2
@@ -396,7 +465,6 @@ class MainWindow(QMainWindow):
                                     }
                                     """)
         self.day2.clicked.connect(lambda: self.day_Clicked("Tuesday"))
-        self.day2.hide()
 
 
         # DAY 3
@@ -419,7 +487,6 @@ class MainWindow(QMainWindow):
                                     }
                                     """)
         self.day3.clicked.connect(lambda: self.day_Clicked("Wednesday"))
-        self.day3.hide()
 
 
         # DAY 4
@@ -442,7 +509,6 @@ class MainWindow(QMainWindow):
                                     }
                                     """)
         self.day4.clicked.connect(lambda: self.day_Clicked("Thursday"))
-        self.day4.hide()
 
 
         # DAY 5
@@ -465,7 +531,6 @@ class MainWindow(QMainWindow):
                                     }
                                     """)
         self.day5.clicked.connect(lambda: self.day_Clicked("Friday"))
-        self.day5.hide()
 
 
         # DAY 6
@@ -488,7 +553,6 @@ class MainWindow(QMainWindow):
                                     }
                                     """)
         self.day6.clicked.connect(lambda: self.day_Clicked("Saturday"))
-        self.day6.hide()
 
 
         # DAY 7
@@ -511,52 +575,171 @@ class MainWindow(QMainWindow):
                                     }
                                     """)
         self.day7.clicked.connect(lambda: self.day_Clicked("Sunday"))
-        self.day7.hide()
 
+    # SAVE WEEK BUTTONS CONFIGURATION
+
+        self.weeks_btn.setGeometry(600, 550, 800, 120)
+        self.weeks_btn.setStyleSheet(BTN_STYLE)
+        self.weeks_btn.clicked.connect(self.weeks_Clicked)
+
+        self.save_week_btn.setGeometry(500, 680, 1000, 100)
+        self.save_week_btn.setStyleSheet(BTN_STYLE)
+        self.save_week_btn.clicked.connect(self.save_week_Clicked)
+
+        self.confirm_week.setGeometry(500, 650, 1000, 100)
+        self.confirm_week.setStyleSheet(BTN_STYLE)
+        self.confirm_week.clicked.connect(self.confirm_week_Clicked)
+
+        self.view_week.setGeometry(345, 650, 430, 100)
+        self.view_week.setStyleSheet(BTN_STYLE)
+        self.view_week.clicked.connect(self.view_week_Clicked)
+
+        self.rename_week.setGeometry(805, 650, 430, 100)
+        self.rename_week.setStyleSheet(BTN_STYLE)
+        self.rename_week.clicked.connect(self.rename_week_Clicked)
+
+        self.delete_week.setGeometry(1265, 650, 430, 100)
+        self.delete_week.setStyleSheet(BTN_STYLE)
+        self.delete_week.clicked.connect(self.delete_week_Clicked)
+
+        self.rename_week.setStyleSheet(BTN_STYLE)
+        self.rename_week.clicked.connect(self.rename_week_Clicked)
+
+        self.week_name.setGeometry(345, 400, 1350, 120)
+        self.week_name.setStyleSheet("""
+                QLineEdit { background-color: white; border-radius: 20px;
+                    font-size: 50px; font-weight: bold; font-family: Comic Sans MS;
+                    border-style: solid; border-width: 7px; border-color: black; }
+            """)
+        self.week_name.setAlignment(Qt.AlignCenter)
+
+        self.week_list.setGeometry(345, 290, 1350, 340)
+        self.week_list.setStyleSheet("""
+                QListWidget { background-color: white; border-radius: 20px;
+                    font-size: 40px; font-weight: bold; font-family: Comic Sans MS;
+                    border: 7px solid black; }
+                QListWidget::item:selected { background-color: lightgray; color: black; }
+            """)
+
+        self.week_view.setGeometry(345, 290, 1350, 490)
+        self.week_view.setStyleSheet("""
+                background-color: white; border-radius: 20px; font-size: 36px;
+                font-weight: bold; font-family: Comic Sans MS;
+                border-style: solid; border-width: 7px; border-color: black;
+            """)
+        self.week_view.setAlignment(Qt.AlignCenter)
+
+    # SETTINGS CONFIGURATION
+
+        self.settings_btn.setGeometry(600, 700, 800, 120)
+        self.settings_btn.setStyleSheet(BTN_STYLE)
+        self.settings_btn.clicked.connect(self.show_settings)
+
+        self.change_goal_btn.setGeometry(600, 450, 800, 120)
+        self.change_goal_btn.setStyleSheet(BTN_STYLE)
+        self.change_goal_btn.clicked.connect(self.change_goal_Clicked)
+
+        self.wipe_btn.setGeometry(600, 600, 800, 120)
+        self.wipe_btn.setStyleSheet(BTN_STYLE)
+        self.wipe_btn.clicked.connect(self.wipe_Clicked)
+
+        self.goal_edit.setGeometry(345, 400, 1350, 120)
+        self.goal_edit.setStyleSheet("""
+            QLineEdit { background-color: white; border-radius: 20px;
+                font-size: 50px; font-weight: bold; font-family: Comic Sans MS;
+                border-style: solid; border-width: 7px; border-color: black; }
+        """)
+        self.goal_edit.setAlignment(Qt.AlignCenter)
+
+        self.save_goal.setGeometry(345, 570, 650, 100)
+        self.save_goal.setStyleSheet(BTN_STYLE)
+        self.save_goal.clicked.connect(lambda: self.apply_goal(False))
+
+        self.save_goal_wipe.setGeometry(1045, 570, 650, 100)
+        self.save_goal_wipe.setStyleSheet(BTN_STYLE)
+        self.save_goal_wipe.clicked.connect(lambda: self.apply_goal(True))
+
+
+# HANDLING
+
+    def show_days(self):
+        self.hide_all()
+        for d in (self.day1, self.day2, self.day3, self.day4,
+                  self.day5, self.day6, self.day7):
+            d.show()
+        if len(self.calories) == 7:
+            self.save_week_btn.show()
+        self.back.show()
+        self.screen = "days"
+
+    def show_options(self):
+        self.hide_all()
+        for w in (self.option, self.enter, self.edit, self.view,
+                  self.back, self.menu):
+            w.show()
+        self.screen = "options"
 
 # BUTTONS
 
     # START BUTTON
 
     def startClicked(self):
-        # HIDING
-        self.start.hide()
+        if self.daily_goal:
+            self.show_days()
+        else:
+            self.hide_all()
+            self.daily.show()
+            self.continue_from_daily.show()
+            self.screen = "daily"
 
-        # SHOWING
-        self.daily.show()
-        self.continue_from_daily.show()
+    # BACK BUTTON
+
+    def back_Clicked(self):
+        if self.screen in ("entry", "view"):
+            self.enter_cal.clear()
+            self.show_options()
+        elif self.screen in ("options", "weekname"):
+            self.show_days()
+        elif self.screen == "weekview":
+            self.show_weeks()
+        elif self.screen == "goal":
+            self.show_settings()
+        else:
+            self.menu_Clicked()
+
+
+
+    # MAIN MENU BUTTON
+
+    def menu_Clicked(self):
+        self.hide_all()
+        self.start.show()
+        self.weeks_btn.show()
+        self.settings_btn.show()
+        self.screen = "start"
+
 
     # CONTINUE BUTTON
 
     def continue_from_daily_Clicked(self):
-        if self.daily.text() != "":
-            self.daily.hide()
-            self.continue_from_daily.hide()
-            self.day1.show()
-            self.day2.show()
-            self.day3.show()
-            self.day4.show()
-            self.day5.show()
-            self.day6.show()
-            self.day7.show()
+        text = self.daily.text()
+        if text.isdigit() and int(text) > 0:
+            self.daily_goal = int(text)
+            self.save_data()
+            self.show_days()
         else:
-            self.daily.setPlaceholderText("Please enter whole number.")
+            self.daily.clear()
+            self.daily.setPlaceholderText("Please enter a whole number above 0.")
 
 
     # DAY BUTTONS
 
     def day_Clicked(self, day_name):
-        for button in (self.day1, self.day2, self.day3, self.day4,
-                    self.day5, self.day6, self.day7):
-            button.hide()
-
-        for button in (self.option, self.enter, self.edit, self.view):
-            button.show()
-
         self.current_day = day_name
         self.enter.setText(f"Enter calories for {day_name}")
         self.edit.setText(f"Edit calories for {day_name}")
         self.view.setText(f"View calories for {day_name}")
+        self.show_options()
 
 # AFTER OPTION BUTTONS
 
@@ -579,13 +762,8 @@ class MainWindow(QMainWindow):
 
     def after_save(self):
         self.save.setText("Save")
-        self.enter_cal.hide()
-        self.save.hide()
-
-        self.option.show()
-        self.enter.show()
-        self.edit.show()
-        self.view.show()
+        if self.screen == "entry":
+            self.show_options()
 
 
     # ENTER BUTTON
@@ -597,18 +775,13 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(1500, lambda: self.enter.setText(f"Enter calories for {self.current_day}"))
             return
 
-        # HIDING
-        self.enter.hide()
-        self.edit.hide()
-        self.view.hide()
-        self.option.hide()
-
-        # SHOWING
+        self.hide_all()
         self.enter_cal.clear()
         self.enter_cal.show()
         self.save.show()
-
-
+        self.back.show()
+        self.menu.show()
+        self.screen = "entry"
 
 
     # EDIT BUTTON
@@ -620,16 +793,13 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(1500, lambda: self.edit.setText(f"Edit calories for {self.current_day}"))
             return
 
-        # HIDING
-        self.enter.hide()
-        self.edit.hide()
-        self.view.hide()
-        self.option.hide()
-
-        # SHOWING
+        self.hide_all()
         self.enter_cal.setText(str(self.calories[self.current_day]))
         self.enter_cal.show()
         self.save.show()
+        self.back.show()
+        self.menu.show()
+        self.screen = "entry"
 
 
 
@@ -641,15 +811,13 @@ class MainWindow(QMainWindow):
             self.view.setText("Nothing to view yet")
             QTimer.singleShot(1500, lambda: self.view.setText(f"View calories for {self.current_day}"))
             return
-        else:
-            self.view_cal.show()
-            self.view_cal.setText(str(self.calories[self.current_day]))
 
-        # HIDING
-        self.enter.hide()
-        self.edit.hide()
-        self.view.hide()
-        self.option.hide()
+        self.hide_all()
+        self.view_cal.setText(str(self.calories[self.current_day]))
+        self.view_cal.show()
+        self.back.show()
+        self.menu.show()
+        self.screen = "view"
 
 
 # SAVE AND LOAD
@@ -660,14 +828,202 @@ class MainWindow(QMainWindow):
                 data = json.load(f)
             self.calories = data.get("calories", {})
             self.daily_goal = data.get("daily_goal", 0)
+            self.weeks = data.get("weeks", [])
+            self.next_week = data.get("next_week", len(self.weeks) + 1)
         except (FileNotFoundError, json.JSONDecodeError):
             self.calories = {}
             self.daily_goal = 0
+            self.weeks = []
+            self.next_week = 1
+
+        missing = [w for w in self.weeks if "goal" not in w]
+        for w in missing:
+            w["goal"] = self.daily_goal
+        if missing:
+            self.save_data()
 
     def save_data(self):
         DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
         with open(DATA_FILE, "w") as f:
-            json.dump({"calories": self.calories, "daily_goal": self.daily_goal}, f)
+            json.dump({"calories": self.calories,
+                       "daily_goal": self.daily_goal,
+                       "weeks": self.weeks,
+                       "next_week": self.next_week}, f)
+
+    # SAVING A WEEK
+
+    def save_week_Clicked(self):
+        self.hide_all()
+        self.week_name.setText(f"Week {self.next_week}")
+        self.week_name.show()
+        self.confirm_week.show()
+        self.back.show()
+        self.menu.show()
+        self.screen = "weekname"
+
+    def confirm_week_Clicked(self):
+        name = self.week_name.text().strip() or f"Week {self.next_week}"
+        self.weeks.append({"name": name,
+                           "calories": dict(self.calories),
+                           "goal": self.daily_goal})
+        self.next_week += 1
+        self.calories = {}                   # fresh week
+        self.save_data()
+        self.show_weeks()
+        self.week_list.setCurrentRow(len(self.weeks) - 1)
+
+    # SAVED WEEKS
+
+    def weeks_Clicked(self):
+        if not self.weeks:
+            self.weeks_btn.setText("No saved weeks yet")
+            QTimer.singleShot(1500, lambda: self.weeks_btn.setText("Saved Weeks"))
+            return
+        self.show_weeks()
+
+    def show_weeks(self):
+        self.hide_all()
+        self.week_list.clear()
+        for w in self.weeks:
+            self.week_list.addItem(w["name"])
+        self.week_list.show()
+        self.view_week.show()
+        self.delete_week.show()
+        self.back.show()
+        self.menu.show()
+        self.rename_week.show()
+        self.screen = "weeks"
+
+    def view_week_Clicked(self):
+        row = self.week_list.currentRow()
+        if row < 0:
+            self.view_week.setText("Select a week")
+            QTimer.singleShot(1500, lambda: self.view_week.setText("View"))
+            return
+
+        week = self.weeks[row]
+        goal = week["goal"]
+        cals = week["calories"]
+
+        lines = [f"{week['name']}  (goal: {goal} per day)"]
+        for d in DAYS:
+            value = cals.get(d)
+            if value is None:
+                lines.append(f"{d}: -")
+            else:
+                lines.append(f"{d}: {value} calories ({self.goal_status(value, goal)})")
+
+        total = sum(cals.values())
+        lines.append(f"Total Calories: {total} ({self.goal_status(total, goal * 7, weekly=True)})")
+
+        self.hide_all()
+        self.week_view.setText("\n".join(lines))
+        self.week_view.show()
+        self.back.show()
+        self.menu.show()
+        self.screen = "weekview"
+
+    def delete_week_Clicked(self):
+        row = self.week_list.currentRow()
+        if row < 0:
+            self.delete_week.setText("Select a week")
+            QTimer.singleShot(1500, lambda: self.delete_week.setText("Delete"))
+            return
+
+        name = self.weeks[row]["name"]
+        answer = QMessageBox.question(
+            self, "Delete week", f'Delete "{name}"? This can\'t be undone.',
+            QMessageBox.Yes | QMessageBox.No)
+
+        if answer == QMessageBox.Yes:
+            del self.weeks[row]
+            self.save_data()
+            if self.weeks:
+                self.show_weeks()
+            else:
+                self.menu_Clicked()
+
+    def goal_status(self, amount, goal, weekly=False):
+        label = "Weekly Calorie Goal" if weekly else "Calorie Goal"
+        if amount > goal:
+            return f"Over {label}"
+        if amount < goal:
+            return f"Under {label}"
+        return f"Hit {label}"
+
+        # SETTINGS
+
+    def show_settings(self):
+        self.hide_all()
+        self.change_goal_btn.show()
+        self.wipe_btn.show()
+        self.back.show()
+        self.menu.show()
+        self.screen = "settings"
+
+    def change_goal_Clicked(self):
+        self.hide_all()
+        self.goal_edit.setText(str(self.daily_goal) if self.daily_goal else "")
+        self.goal_edit.show()
+        self.save_goal.show()
+        self.save_goal_wipe.show()
+        self.back.show()
+        self.menu.show()
+        self.screen = "goal"
+
+    def apply_goal(self, wipe):
+        text = self.goal_edit.text()
+        if not text.isdigit() or int(text) == 0:
+            self.goal_edit.clear()
+            self.goal_edit.setPlaceholderText("Enter a whole number above 0")
+            return
+        if wipe and not self.confirm_wipe():
+            return
+
+        self.daily_goal = int(text)
+        if wipe:
+            self.calories = {}
+        self.save_data()
+        self.show_settings()
+
+    def wipe_Clicked(self):
+        if not self.calories:
+            self.wipe_btn.setText("Nothing to wipe")
+            QTimer.singleShot(1500, lambda: self.wipe_btn.setText("Wipe This Week"))
+            return
+        if self.confirm_wipe():
+            self.calories = {}
+            self.save_data()
+            self.wipe_btn.setText("Week wiped")
+            QTimer.singleShot(1500, lambda: self.wipe_btn.setText("Wipe This Week"))
+
+    def confirm_wipe(self):
+        if not self.calories:
+            return True  # nothing to lose
+        answer = QMessageBox.question(
+            self, "Wipe this week",
+            "Wipe this week's data? Saved weeks are not affected.",
+            QMessageBox.Yes | QMessageBox.No)
+        return answer == QMessageBox.Yes
+
+    def rename_week_Clicked(self):
+        row = self.week_list.currentRow()
+        if row < 0:
+            self.rename_week.setText("Select a week")
+            QTimer.singleShot(1500, lambda: self.rename_week.setText("Rename"))
+            return
+
+        old = self.weeks[row]["name"]
+        new, ok = QInputDialog.getText(self, "Rename week", "New name:", text=old)
+        new = new.strip()
+
+        if ok and new:
+            self.weeks[row]["name"] = new
+            self.save_data()
+            self.show_weeks()
+            self.week_list.setCurrentRow(row)    # keep the same week selected
+
+
 
 
 
@@ -683,4 +1039,4 @@ if __name__ == '__main__':
     main()
 
 
-
+# newspaper
