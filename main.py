@@ -2,12 +2,11 @@ import sys
 import os
 import json
 
-from PyQt5.QtGui import QIcon, QDoubleValidator, QIntValidator
-from PyQt5.QtCore import Qt, QUrl, QTimer
+from PyQt5.QtGui import QIcon, QIntValidator
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import QApplication, QMainWindow, QLabel, \
-    QPushButton, QLineEdit, QComboBox, QRadioButton, QButtonGroup, \
-    QListWidget, QMessageBox, QInputDialog
-from PyQt5.QtMultimedia import QSoundEffect
+    QPushButton, QLineEdit, QListWidget, QMessageBox, QInputDialog
+
 from pathlib import Path
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday",
@@ -32,7 +31,7 @@ DATA_FILE = Path.home() / ".cal_recorder" / "data.json"
 class HoverButton(QPushButton):
     def __init__(self, text="", parent=None):
         super().__init__(text, parent)
-
+        self.setFocusPolicy(Qt.NoFocus)
         self.grow = 20
         self.normal_rect = None
 
