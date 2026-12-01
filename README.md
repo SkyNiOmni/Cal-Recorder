@@ -25,3 +25,17 @@ Click More info, then Run anyway.
 ## P.S.
 
 All buttons need to be 
+
+## Download
+
+Go to releases, and you want to download the latest version of Cal-Recorder.exe.
+
+## Instructions
+
+When you start for the first time, you will be given the option to enter your calorie goal
+The calorie goal can only be changed via settings, and only for the current week.
+
+Only when you enter the amount of calories eaten for each day of the week will you be able to save the week as a whole.
+Your previous weeks' goals remain unchanged.
+
+You can delete everything either via settings or by deleting the data.json file 
