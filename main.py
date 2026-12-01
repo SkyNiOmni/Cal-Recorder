@@ -1,6 +1,5 @@
 import sys
 import json
-
 from PyQt5.QtGui import QIcon, QIntValidator, QPixmap
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import QApplication, QMainWindow, QLabel, \
@@ -23,7 +22,7 @@ BTN_STYLE = """
 
 DATA_FILE = Path.home() / ".cal_recorder" / "data.json"
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 LOGO_FILE = BASE_DIR / "Assets" / "Images" / "logo.png"
 
 
