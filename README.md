@@ -38,4 +38,4 @@ The calorie goal can only be changed via settings, and only for the current week
 Only when you enter the amount of calories eaten for each day of the week will you be able to save the week as a whole.
 Your previous weeks' goals remain unchanged.
 
-You can delete everything either via settings or by deleting the data.json file 
+You can delete everything either via settings or by deleting the data.json file(Which will be in a folder called .cal_recorder in your User folder in files) 
