@@ -1,8 +1,7 @@
 import sys
-import os
 import json
 
-from PyQt5.QtGui import QIcon, QIntValidator
+from PyQt5.QtGui import QIcon, QIntValidator, QPixmap
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import QApplication, QMainWindow, QLabel, \
     QPushButton, QLineEdit, QListWidget, QMessageBox, QInputDialog
@@ -23,6 +22,9 @@ BTN_STYLE = """
 """
 
 DATA_FILE = Path.home() / ".cal_recorder" / "data.json"
+
+BASE_DIR = Path(__file__).resolve().parent
+LOGO_FILE = BASE_DIR / "Assets" / "Images" / "logo.png"
 
 
 # BUTTON CONFIGURATION
@@ -60,6 +62,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Cal-Recorder")
+        self.setWindowIcon(QIcon(str(LOGO_FILE)))
         self.setGeometry(300, 250, 2000, 1250)
         self.setStyleSheet("background-color: lightgray;")
         self.setFixedSize(self.size())
@@ -207,6 +210,7 @@ class MainWindow(QMainWindow):
                                    "border-width: 7px;"
                                    "border-color: black;")
         self.view_cal.setAlignment(Qt.AlignCenter)
+
 
     # LINE EDIT CONFIGURATIONS
 
@@ -600,9 +604,6 @@ class MainWindow(QMainWindow):
         self.delete_week.setGeometry(1265, 650, 430, 100)
         self.delete_week.setStyleSheet(BTN_STYLE)
         self.delete_week.clicked.connect(self.delete_week_Clicked)
-
-        self.rename_week.setStyleSheet(BTN_STYLE)
-        self.rename_week.clicked.connect(self.rename_week_Clicked)
 
         self.week_name.setGeometry(345, 400, 1350, 120)
         self.week_name.setStyleSheet("""
@@ -1023,13 +1024,9 @@ class MainWindow(QMainWindow):
             self.week_list.setCurrentRow(row)    # keep the same week selected
 
 
-
-
-
-
-
 def main():
     app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon(str(LOGO_FILE)))
     window = MainWindow()
     window.show()
     sys.exit(app.exec_())
