@@ -1,14 +1,18 @@
 import sys
 import json
-from PyQt5.QtGui import QIcon, QIntValidator, QPixmap
+import re
+
+from PyQt5.QtGui import QIcon, QIntValidator
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import QApplication, QMainWindow, QLabel, \
-    QPushButton, QLineEdit, QListWidget, QMessageBox, QInputDialog
+    QPushButton, QLineEdit, QListWidget, QMessageBox, QInputDialog, QWidget
 
 from pathlib import Path
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday",
         "Friday", "Saturday", "Sunday"]
+
+DESIGN_W, DESIGN_H = 2000, 1250
 
 BTN_STYLE = """
     QPushButton {
@@ -62,9 +66,15 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Cal-Recorder")
         self.setWindowIcon(QIcon(str(LOGO_FILE)))
-        self.setGeometry(300, 250, 2000, 1250)
+        screen = QApplication.primaryScreen().availableGeometry()
+        self.ui_scale = min(screen.width() / DESIGN_W,
+                            screen.height() / DESIGN_H, 1.0) * 0.95
+        w = int(DESIGN_W * self.ui_scale)
+        h = int(DESIGN_H * self.ui_scale)
+        self.setGeometry(screen.x() + (screen.width() - w) // 2,
+                         screen.y() + (screen.height() - h) // 2, w, h)
         self.setStyleSheet("background-color: lightgray;")
-        self.setFixedSize(self.size())
+        self.setFixedSize(w, h)
         validator = QIntValidator(0, 99999, self)
 
         self.screen = "start"
@@ -151,6 +161,7 @@ class MainWindow(QMainWindow):
         self.continue_from_daily = HoverButton("Continue", self)
 
         self.initUI()
+        self.apply_scale()
         self.menu_Clicked()
 
         # HIDE ALL FUNCTION
@@ -658,6 +669,27 @@ class MainWindow(QMainWindow):
         self.save_goal_wipe.setStyleSheet(BTN_STYLE)
         self.save_goal_wipe.clicked.connect(lambda: self.apply_goal(True))
 
+# WINDOW
+
+    def apply_scale(self):
+        f = self.ui_scale
+        if f >= 0.999:
+            return
+
+        def px(match):
+            return f"{max(1, round(int(match.group(1)) * f))}px"
+
+        for w in self.findChildren(QWidget, options=Qt.FindDirectChildrenOnly):
+            if not isinstance(w, (QLabel, QPushButton, QLineEdit, QListWidget)):
+                continue
+            g = w.geometry()
+            w.setGeometry(round(g.x() * f), round(g.y() * f),
+                          round(g.width() * f), round(g.height() * f))
+            css = w.styleSheet()
+            if css:
+                w.setStyleSheet(re.sub(r"(\d+)px", px, css))
+            if isinstance(w, HoverButton):
+                w.grow = round(w.grow * f)
 
 # HANDLING
 
