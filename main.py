@@ -1056,6 +1056,10 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("cal.recorder.app")
+
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(LOGO_FILE)))
     window = MainWindow()
